@@ -31,6 +31,25 @@ export const REQUIRED_TRAFFIC_RECORDS = {
   subdomain: { type: "CNAME", name: "www", value: "cname.vercel-dns.com" },
 };
 
+/**
+ * Vercel's own `verified` field on add/verify means "no ownership
+ * conflict with another Vercel project" -- it does NOT mean DNS actually
+ * points here. A domain nobody else has claimed, including one that
+ * isn't even registered, has no conflict and comes back verified:true
+ * immediately. Treat a domain as genuinely live only once it's ALSO not
+ * "misconfigured" per Vercel's separate domain-config check (real A/CNAME
+ * pointing at Vercel).
+ */
+async function isDnsConfigured(domain: string): Promise<boolean> {
+  const res = await fetch(
+    withTeam(`${API_BASE}/v6/domains/${domain}/config`),
+    { headers: authHeaders() }
+  );
+  if (!res.ok) return false;
+  const body = await res.json();
+  return body?.misconfigured === false;
+}
+
 export async function addDomainToProject(domain: string): Promise<AddDomainResult> {
   const projectId = process.env.VERCEL_PROJECT_ID;
   if (!projectId) return { ok: false, verified: false, verificationRecords: [], error: "VERCEL_PROJECT_ID not configured." };
@@ -45,9 +64,11 @@ export async function addDomainToProject(domain: string): Promise<AddDomainResul
     return { ok: false, verified: false, verificationRecords: [], error: body?.error?.message ?? "Could not add domain." };
   }
 
+  const verified = !!body.verified && (await isDnsConfigured(domain));
+
   return {
     ok: true,
-    verified: !!body.verified,
+    verified,
     verificationRecords: body.verification ?? [],
   };
 }
@@ -72,7 +93,9 @@ export async function verifyDomain(domain: string): Promise<VerifyDomainResult> 
     return { verified: false, verificationRecords: body.verification ?? [], error: body?.error?.message ?? "Verification check failed." };
   }
 
-  return { verified: !!body.verified, verificationRecords: body.verification ?? [] };
+  const verified = !!body.verified && (await isDnsConfigured(domain));
+
+  return { verified, verificationRecords: body.verification ?? [] };
 }
 
 export async function removeDomainFromProject(domain: string): Promise<{ ok: boolean; error?: string }> {

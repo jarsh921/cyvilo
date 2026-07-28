@@ -46,18 +46,21 @@ test.describe("custom domain", () => {
     await page.waitForSelector(`.domainrow__name:has-text("${domain}")`, { timeout: 15_000 });
 
     // This goes through the real Vercel Domains API (addDomainToProject),
-    // which -- for a synthetic domain with no actual DNS conflict --
-    // sometimes reports it "verified" immediately rather than "pending".
-    // Force it to a known "pending" state via service-role rather than
-    // asserting on whatever Vercel happened to return, so the DNS
-    // instructions' un-verified copy gets deterministic coverage.
+    // which now also checks the domain's actual DNS config (see
+    // lib/vercelDomains.ts's isDnsConfigured) -- a synthetic domain with
+    // no real DNS correctly comes back "pending", not the ownership-only
+    // "verified" Vercel reports on its own. Still forced explicitly via
+    // service-role rather than asserted as-returned, purely for
+    // deterministic coverage of both the un-verified and verified copy
+    // (the synthetic domain can never become genuinely verified without
+    // real DNS to point at Vercel).
     const admin = serviceRoleClient();
     await admin.from("domains").update({ verification_status: "pending" }).eq("domain", domain);
     await page.reload({ waitUntil: "load" });
     await page.waitForSelector(`.domainrow__name:has-text("${domain}")`);
 
     await expect(page.locator(".domainrow__table")).toBeVisible();
-    await expect(page.locator("text=/Add these DNS records/i")).toBeVisible();
+    await expect(page.locator("text=/Not connected yet/i")).toBeVisible();
 
     // Now flip it to verified and confirm the dashboard reflects it
     // correctly, keeping instructions visible.
