@@ -9,6 +9,8 @@ export const LINK_LABEL_MAX_LENGTH = 24;
 export const LINK_URL_MAX_LENGTH = 500;
 export const CUSTOM_DOMAIN_MAX_LENGTH = 253;
 export const MAX_LINKS_PER_PAGE = 10;
+export const CONTACT_SUBJECT_MAX_LENGTH = 120;
+export const CONTACT_MESSAGE_MAX_LENGTH = 5000;
 
 export const PASSWORD_REQUIREMENTS_MESSAGE =
   "Password must be at least 8 characters and include an uppercase letter, a lowercase letter, a number, and a special character.";

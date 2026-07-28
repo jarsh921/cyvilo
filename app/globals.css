@@ -551,6 +551,56 @@ img {
   font-size: 0.95rem;
 }
 
+.authform__textarea {
+  resize: vertical;
+  min-height: 120px;
+  font-family: var(--font-body);
+}
+
+.authform__file {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+  padding: 0.6em 0.8em;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+}
+
+.authform__filelist {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.authform__filelist li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  border: 1px solid var(--line-strong);
+  padding: 0.4em 0.7em;
+}
+
+.authform__filelist button {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.authform__filelist button:hover,
+.authform__filelist button:focus-visible {
+  color: var(--ink);
+}
+
 .authform__error {
   color: #e0704f;
   font-size: 0.82rem;
