@@ -55,7 +55,19 @@ export async function signUp(
       emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback`,
     },
   });
-  if (error) return { error: error.message };
+  if (error) {
+    // A prior magic-link sign-in already creates the account, just with no
+    // password set -- Supabase's own error text here doesn't say that, and
+    // "already registered" reads like a dead end rather than "sign in
+    // instead, or use Forgot password to add one."
+    if (error.code === "email_exists" || error.code === "user_already_exists" || /already registered/i.test(error.message)) {
+      return {
+        error:
+          "An account already exists for this email. Sign in instead -- if you've only used a magic link before, use “Forgot password?” to set one.",
+      };
+    }
+    return { error: error.message };
+  }
 
   if (data.user) {
     await recordReferral(data.user.id, referralCode);
