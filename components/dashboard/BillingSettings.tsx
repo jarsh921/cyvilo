@@ -157,6 +157,13 @@ export function BillingSettings({
               Manage billing
             </button>
           </div>
+          {!isPublished && active ? (
+            <p className="authform__error" style={{ marginTop: 10 }}>
+              You&apos;re still being billed for this plan, but your page is
+              hidden and nobody can see it. Click Publish above to make it
+              live.
+            </p>
+          ) : null}
         </div>
       ) : (
         <div className="domainrow">
