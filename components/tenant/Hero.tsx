@@ -25,7 +25,7 @@ export function Hero({
 
   return (
     <div style={style}>
-      <CyviloBadge />
+      <CyviloBadge interactive={interactive} />
       <main className="hero">
         {page.asset ? (
           // eslint-disable-next-line @next/next/no-img-element

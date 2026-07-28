@@ -51,7 +51,7 @@ export function LinkList({
   return (
     <div style={style}>
       <CornerFrame variant={theme.cornerStyle} />
-      <CyviloBadge />
+      <CyviloBadge interactive={interactive} />
       <main className="page">
         <div className="page__header">
           <AutoFitText as="h1" className="name" remeasureKey={page.theme}>

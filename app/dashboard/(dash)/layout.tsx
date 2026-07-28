@@ -9,7 +9,7 @@ export default function DashboardLayout({
   return (
     <div className="dashnav">
       <header className="dashnav__bar">
-        <Link href="/dashboard" className="dashnav__brand">
+        <Link href="/" className="dashnav__brand">
           Cyvilo
         </Link>
         <SignOutButton />
