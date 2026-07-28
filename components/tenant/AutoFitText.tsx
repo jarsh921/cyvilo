@@ -1,0 +1,73 @@
+"use client";
+
+import { createElement, useLayoutEffect, useRef, type ReactNode } from "react";
+
+const MIN_SCALE = 0.4;
+
+/**
+ * Display fonts across the 22 themes vary hugely in rendered width per
+ * character (Orbitron and friends run much wider than the CSS clamp() on
+ * .name/.specialty assumes), so a short name in a wide font can still
+ * overflow at the "right" font-size for a narrower one. Measures actual
+ * rendered width against the available space and shrinks font-size (not a
+ * transform, so layout height follows) just enough to fit on one line;
+ * if even MIN_SCALE isn't enough, falls back to letting it wrap instead
+ * of continuing to shrink into illegibility.
+ */
+export function AutoFitText({
+  as,
+  className,
+  children,
+  remeasureKey,
+}: {
+  as: "h1" | "p" | "span";
+  className?: string;
+  children: ReactNode;
+  // Text content isn't the only thing that changes rendered width -- the
+  // theme also swaps the font-family via a CSS custom property, with no
+  // guarantee that alone reliably fires the ResizeObserver below in every
+  // browser/timing scenario. Pass something that changes with the theme
+  // (e.g. page.theme) so a font swap always forces a fresh measurement,
+  // not just a text-content change.
+  remeasureKey?: string | number;
+}) {
+  const ref = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    function fit() {
+      if (!el) return;
+      const parent = el.parentElement;
+      if (!parent) return;
+      el.style.whiteSpace = "nowrap";
+      el.style.fontSize = "";
+      const baseSize = parseFloat(window.getComputedStyle(el).fontSize);
+      // clientWidth is the parent's padding-box width -- .hero__content has
+      // real left/right padding, so this element's actual available width
+      // is that minus the padding, not the full padded box.
+      const parentStyle = window.getComputedStyle(parent);
+      const available =
+        parent.clientWidth -
+        parseFloat(parentStyle.paddingLeft) -
+        parseFloat(parentStyle.paddingRight);
+      const natural = el.scrollWidth;
+      if (available <= 0 || natural <= available) return;
+
+      const scale = Math.max(MIN_SCALE, available / natural);
+      el.style.fontSize = `${baseSize * scale}px`;
+      if (scale <= MIN_SCALE && el.scrollWidth > available) {
+        el.style.whiteSpace = "normal";
+      }
+    }
+
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
+    return () => ro.disconnect();
+  }, [children, remeasureKey]);
+
+  return createElement(as, { ref, className }, children);
+}
