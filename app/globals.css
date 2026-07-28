@@ -1119,6 +1119,16 @@ img {
   color: var(--ink);
 }
 
+.domainrow__table th {
+  border: 1px solid var(--line);
+  padding: 6px 8px;
+  text-align: left;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.65rem;
+}
+
 .domainrow__truncate {
   max-width: 160px;
   overflow: hidden;

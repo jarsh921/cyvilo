@@ -110,11 +110,32 @@ function DomainRow({
 
       <div className="domainrow__dns">
         <p className="authform__hint">
-          {verified
-            ? "DNS records on file at your registrar:"
-            : "Add these DNS records at your registrar:"}
+          {verified ? (
+            <>
+              Verified. These records need to stay in place at your domain
+              registrar (wherever you manage DNS for {domain.domain}) for
+              this domain to keep working -- if you ever edit DNS there
+              again, don&apos;t remove or change them.
+            </>
+          ) : (
+            <>
+              Not connected yet. Go to your domain registrar (wherever you
+              manage DNS for {domain.domain}) and add the record below
+              exactly as shown. If an {trafficRecord.type} record already
+              exists for {trafficRecord.name === "@" ? "the root domain" : trafficRecord.name},
+              replace it rather than adding a second one -- most registrars
+              only use one.
+            </>
+          )}
         </p>
         <table className="domainrow__table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Name</th>
+                <th>Value</th>
+              </tr>
+            </thead>
             <tbody>
               <tr>
                 <td>{trafficRecord.type}</td>
