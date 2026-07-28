@@ -13,6 +13,32 @@ const PLAN_LABEL: Record<string, string> = {
   standard: "Standard",
 };
 
+function subscriptionStatusLabel(sub: MySubscription): string {
+  const date = sub.current_period_end
+    ? new Date(sub.current_period_end).toLocaleDateString()
+    : null;
+
+  switch (sub.status) {
+    case "trialing":
+      if (!date) return "Trial";
+      return sub.cancel_at_period_end ? `Trial, ends ${date}` : `Trial, converts to paid ${date}`;
+    case "active":
+      if (!date) return "Active";
+      return sub.cancel_at_period_end ? `Active, expiring ${date}` : `Active, auto-renewing ${date}`;
+    case "past_due":
+      return "Active, payment past due";
+    case "canceled":
+      return "Canceled";
+    case "unpaid":
+      return "Unpaid";
+    case "incomplete":
+    case "incomplete_expired":
+      return "Incomplete";
+    default:
+      return sub.status;
+  }
+}
+
 export function BillingSettings({
   subscription,
   pageId,
@@ -105,11 +131,6 @@ export function BillingSettings({
               {isLive ? "Live" : isPublished ? "Inactive" : "Draft"}
             </span>
           </div>
-          {subscription.cancel_at_period_end && subscription.current_period_end ? (
-            <p className="authform__hint" style={{ marginTop: 10 }}>
-              Cancels on {new Date(subscription.current_period_end).toLocaleDateString()}.
-            </p>
-          ) : null}
           {isPublished && !active ? (
             <p className="authform__hint" style={{ marginTop: 10 }}>
               Your subscription isn&apos;t active, so this page isn&apos;t
@@ -156,6 +177,9 @@ export function BillingSettings({
             >
               Manage billing
             </button>
+            <span className="authform__hint" style={{ marginTop: 0 }}>
+              {subscriptionStatusLabel(subscription)}
+            </span>
           </div>
           {!isPublished && active ? (
             <p className="authform__error" style={{ marginTop: 10 }}>
