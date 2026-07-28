@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/serverClient";
+import { logger } from "@/lib/logger";
 
 export interface MyLink {
   id: string;
@@ -54,7 +55,7 @@ export async function getMyPage(): Promise<MyPage | null> {
     .maybeSingle();
 
   if (error) {
-    console.error("getMyPage query failed:", error.message);
+    logger.error("getMyPage query failed", { err: error });
     return null;
   }
   if (!page) return null;

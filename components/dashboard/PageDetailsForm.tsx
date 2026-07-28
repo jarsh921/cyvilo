@@ -15,13 +15,16 @@ export function PageDetailsForm({ page }: { page: MyPage }) {
   const [displayName, setDisplayName] = useState(page.display_name);
   const [tagline, setTagline] = useState(page.tagline ?? "");
   const [saved, setSaved] = useState(false);
+  const [prevState, setPrevState] = useState(state);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = actionPending || isTransitionPending;
 
-  useEffect(() => {
-    if (state === initialState) return;
-    setSaved(!state.error);
-  }, [state]);
+  // Adjusted during render (React's sanctioned pattern for "state changed,
+  // react to it") rather than in an effect, so it can't lag a render behind.
+  if (state !== prevState) {
+    setPrevState(state);
+    if (state !== initialState) setSaved(!state.error);
+  }
 
   useEffect(() => {
     return () => {

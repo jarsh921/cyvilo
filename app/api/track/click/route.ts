@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { logger } from "@/lib/logger";
 
 export const runtime = "edge";
 
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
     .insert({ link_id: linkId, page_id: pageId });
 
   if (error) {
-    console.error("link_clicks insert failed:", error.message, { linkId, pageId });
+    logger.error("link_clicks insert failed", { err: error, linkId, pageId });
     return NextResponse.json({ ok: false }, { status: 200 });
   }
 

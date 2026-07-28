@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger";
+
 export interface TextModerationResult {
   decision: "approved" | "rejected" | "skipped";
   reason: string | null;
@@ -16,6 +18,11 @@ export async function moderateTextNuance(
 ): Promise<TextModerationResult> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
+    // Lower urgency than the equivalent Sightengine case -- the blocklist
+    // still runs regardless -- but still worth knowing if this fires in
+    // production, since it means only the blocklist's nuance-free coverage
+    // is active.
+    logger.warn("OpenAI moderation not configured -- nuance text check skipped");
     return { decision: "skipped", reason: null, raw: null };
   }
 
@@ -33,13 +40,19 @@ export async function moderateTextNuance(
       // behavior as a non-OK response: the blocklist already ran.
       signal: AbortSignal.timeout(4000),
     });
-  } catch {
+  } catch (err) {
+    logger.warn("OpenAI moderation request timed out or failed -- nuance text check skipped", {
+      err: err instanceof Error ? err : undefined,
+    });
     return { decision: "skipped", reason: null, raw: { status: "timeout_or_network_error" } };
   }
 
   if (!res.ok) {
     // Fail open on provider errors -- the blocklist already ran, and a down
     // moderation API shouldn't block a creator from saving a text edit.
+    logger.warn("OpenAI moderation returned a non-OK response -- nuance text check skipped", {
+      status: res.status,
+    });
     return { decision: "skipped", reason: null, raw: { status: res.status } };
   }
 

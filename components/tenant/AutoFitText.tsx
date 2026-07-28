@@ -1,6 +1,6 @@
 "use client";
 
-import { createElement, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
 
 const MIN_SCALE = 0.4;
 
@@ -69,5 +69,7 @@ export function AutoFitText({
     return () => ro.disconnect();
   }, [children, remeasureKey]);
 
-  return createElement(as, { ref, className }, children);
+  if (as === "h1") return <h1 ref={ref as Ref<HTMLHeadingElement>} className={className}>{children}</h1>;
+  if (as === "p") return <p ref={ref as Ref<HTMLParagraphElement>} className={className}>{children}</p>;
+  return <span ref={ref as Ref<HTMLSpanElement>} className={className}>{children}</span>;
 }

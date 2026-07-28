@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { createCheckoutUrl, createPortalUrl } from "@/app/dashboard/billingActions";
 import { togglePublish } from "@/app/dashboard/actions";
 import type { MySubscription } from "@/lib/subscription";
@@ -18,18 +18,44 @@ export function BillingSettings({
   pageId,
   pageStatus,
   hasPhoto,
+  liveUrl,
 }: {
   subscription: MySubscription | null;
   pageId: string;
   pageStatus: string;
   hasPhoto: boolean;
+  liveUrl: string;
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [customDomain, setCustomDomain] = useState("");
   const [referralCode, setReferralCode] = useState("");
+  const [copied, setCopied] = useState(false);
+  const urlInputRef = useRef<HTMLInputElement>(null);
   const active = isSubscriptionActive(subscription);
   const isPublished = pageStatus === "published";
+
+  // navigator.clipboard needs a secure context (HTTPS, or the literal host
+  // "localhost") -- silently unavailable on plain-HTTP dev hosts like
+  // lvh.me. Fall back to select + execCommand, same as the referral link
+  // copy buttons.
+  async function copyLiveUrl() {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(liveUrl);
+      } else if (urlInputRef.current) {
+        urlInputRef.current.focus();
+        urlInputRef.current.select();
+        document.execCommand("copy");
+      } else {
+        return;
+      }
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard unavailable -- the value is still visible/selectable
+    }
+  }
 
   function goToCheckout() {
     setError(null);
@@ -81,6 +107,20 @@ export function BillingSettings({
             <p className="authform__hint" style={{ marginTop: 10 }}>
               Add a photo above before publishing.
             </p>
+          ) : null}
+          {isPublished ? (
+            <div className="livelink">
+              <input
+                ref={urlInputRef}
+                className="livelink__url"
+                value={liveUrl}
+                readOnly
+                onFocus={(e) => e.target.select()}
+              />
+              <button type="button" className="livelink__copy" onClick={copyLiveUrl}>
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
           ) : null}
           <div className="domainrow__actions">
             <button

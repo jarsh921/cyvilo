@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Stripe from "stripe";
 import { stripe, STRIPE_COUPON_REFERRAL_50 } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase/server";
+import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
 
@@ -16,7 +17,7 @@ async function upsertSubscriptionRow(sub: Stripe.Subscription) {
   const ownerId = sub.metadata?.owner_id;
   const plan = sub.metadata?.plan ?? "standard";
   if (!ownerId) {
-    console.error("Stripe subscription missing owner_id metadata:", sub.id);
+    logger.error("Stripe subscription missing owner_id metadata", { subscriptionId: sub.id });
     return;
   }
 
@@ -144,6 +145,11 @@ export async function POST(request: NextRequest) {
     event = stripe.webhooks.constructEvent(rawBody, signature, secret);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Invalid signature";
+    // warn, not error -- a bad signature is often just a misdirected probe,
+    // not necessarily this app's fault. Still worth having in the logs: if
+    // every single webhook call starts failing, that's how you'd notice
+    // the webhook secret itself is misconfigured.
+    logger.warn("Stripe webhook signature verification failed", { message });
     return NextResponse.json({ error: message }, { status: 400 });
   }
 

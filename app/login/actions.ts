@@ -79,6 +79,43 @@ export async function sendMagicLink(
   return { error: null };
 }
 
+// resetPasswordForEmail doesn't reveal whether the address has an account
+// (Supabase returns success either way) -- always report the same
+// "check your email" outcome so this can't be used to enumerate accounts.
+export async function requestPasswordReset(
+  _prev: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  const email = String(formData.get("email") ?? "");
+  if (!isValidEmail(email)) return { error: "Enter a valid email address." };
+
+  const supabase = await createClient();
+  await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback?next=/login/update-password`,
+  });
+
+  return { error: null, success: true };
+}
+
+// Only works with the temporary session /auth/callback establishes after
+// the recovery link's code is exchanged -- updateUser() fails on its own
+// if there's no active session, which is exactly the right behavior for
+// someone hitting this page without a valid reset link.
+export async function updatePassword(
+  _prev: AuthActionState,
+  formData: FormData
+): Promise<AuthActionState> {
+  const password = String(formData.get("password") ?? "");
+  const passwordError = validatePassword(password);
+  if (passwordError) return { error: passwordError };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: error.message };
+
+  return { error: null, success: true };
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();

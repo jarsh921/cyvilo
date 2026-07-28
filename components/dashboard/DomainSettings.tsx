@@ -15,10 +15,14 @@ const initialState: FormState = { error: null };
 
 export function DomainSettings({
   pageId,
+  slug,
+  rootDomain,
   domains,
   canUseCustomDomain,
 }: {
   pageId: string;
+  slug: string;
+  rootDomain: string;
   domains: MyDomain[];
   canUseCustomDomain: boolean;
 }) {
@@ -30,6 +34,15 @@ export function DomainSettings({
   return (
     <section>
       <h2 className="dash__section-title">Custom domain</h2>
+
+      {domains.length > 0 ? (
+        <p className="authform__hint" style={{ marginBottom: 12 }}>
+          {/* A raw space right after {rootDomain} here would look fine in
+              source but get silently trimmed by JSX once the text wraps to
+              a second line -- a template literal sidesteps that entirely. */}
+          {`${slug}.${rootDomain} stays live too -- connecting a domain adds a second address, it doesn't replace the first.`}
+        </p>
+      ) : null}
 
       {domains.length === 0 ? (
         <form className="authform" action={action}>
@@ -95,10 +108,13 @@ function DomainRow({
         </span>
       </div>
 
-      {!verified ? (
-        <div className="domainrow__dns">
-          <p className="authform__hint">Add these DNS records at your registrar:</p>
-          <table className="domainrow__table">
+      <div className="domainrow__dns">
+        <p className="authform__hint">
+          {verified
+            ? "DNS records on file at your registrar:"
+            : "Add these DNS records at your registrar:"}
+        </p>
+        <table className="domainrow__table">
             <tbody>
               <tr>
                 <td>{trafficRecord.type}</td>
@@ -113,9 +129,8 @@ function DomainRow({
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
-      ) : null}
+        </table>
+      </div>
 
       <div className="domainrow__actions">
         {!verified ? (

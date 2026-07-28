@@ -6,6 +6,7 @@ import { moderateImage } from "@/lib/moderation/sightengine";
 import { logModerationEvent } from "@/lib/moderation/logEvent";
 import { checkModerationRateLimit } from "@/lib/moderation/rateLimit";
 import { analyzePhoto } from "@/lib/photo/analysis";
+import { logger } from "@/lib/logger";
 
 export const runtime = "nodejs";
 
@@ -95,6 +96,14 @@ export async function POST(request: NextRequest) {
     .single();
 
   if (assetError || !asset) {
+    // The photo already passed moderation and is sitting in Blob storage at
+    // this point -- a failure here is a real data-consistency gap (an
+    // orphaned blob with no DB row pointing at it), not routine.
+    logger.error("Could not save photo asset row after upload", {
+      err: assetError ?? undefined,
+      pageId,
+      blobUrl: blob.url,
+    });
     return NextResponse.json({ error: "Could not save photo." }, { status: 500 });
   }
 

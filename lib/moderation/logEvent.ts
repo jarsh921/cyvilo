@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { logger } from "@/lib/logger";
 
 export interface ModerationEventInput {
   pageId: string;
@@ -27,6 +28,6 @@ export async function logModerationEvent(
   });
 
   if (error) {
-    console.error("Failed to log moderation event:", error.message, event);
+    logger.error("Failed to log moderation event", { err: error, event });
   }
 }

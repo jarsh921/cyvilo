@@ -3,7 +3,13 @@
 import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { signIn, signUp, sendMagicLink, type AuthActionState } from "./actions";
+import {
+  signIn,
+  signUp,
+  sendMagicLink,
+  requestPasswordReset,
+  type AuthActionState,
+} from "./actions";
 import { PASSWORD_REQUIREMENTS_MESSAGE } from "@/lib/validation";
 
 const initialState: AuthActionState = { error: null };
@@ -11,7 +17,11 @@ const initialState: AuthActionState = { error: null };
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [mode, setMode] = useState<"password" | "magic">("password");
+  const [mode, setMode] = useState<"password" | "magic" | "reset">("password");
+  const [resetState, resetAction, resetPending] = useActionState(
+    requestPasswordReset,
+    initialState
+  );
   const [isSignUp, setIsSignUp] = useState(
     () => searchParams.get("mode") === "signup"
   );
@@ -37,7 +47,46 @@ export function LoginForm() {
   );
   const [magicSent, setMagicSent] = useState(false);
 
-  const heading = mode === "magic" ? "Sign in" : isSignUp ? "Sign up" : "Sign in";
+  const heading =
+    mode === "reset" ? "Reset password" : mode === "magic" ? "Sign in" : isSignUp ? "Sign up" : "Sign in";
+
+  if (mode === "reset") {
+    return (
+      <form className="authform" action={resetAction}>
+        <h1 className="authform__heading">{heading}</h1>
+        <label className="authform__label" htmlFor="email">
+          Email
+        </label>
+        <input
+          className="authform__input"
+          id="email"
+          name="email"
+          type="email"
+          required
+          autoComplete="email"
+        />
+        {resetState.error ? (
+          <p className="authform__error">{resetState.error}</p>
+        ) : null}
+        {resetState.success ? (
+          <p className="authform__hint">
+            If an account exists for that email, we&apos;ve sent a link to
+            reset your password.
+          </p>
+        ) : null}
+        <button className="authform__submit" type="submit" disabled={resetPending}>
+          {resetPending ? "Sending…" : "Send reset link"}
+        </button>
+        <button
+          className="authform__switch"
+          type="button"
+          onClick={() => setMode("password")}
+        >
+          Back to sign in
+        </button>
+      </form>
+    );
+  }
 
   if (mode === "magic") {
     return (
@@ -128,7 +177,16 @@ export function LoginForm() {
         <p className="authform__hint" style={{ marginTop: 4 }}>
           {PASSWORD_REQUIREMENTS_MESSAGE}
         </p>
-      ) : null}
+      ) : (
+        <button
+          className="authform__switch"
+          type="button"
+          style={{ marginTop: 4, textAlign: "left", marginLeft: 0 }}
+          onClick={() => setMode("reset")}
+        >
+          Forgot password?
+        </button>
+      )}
       {state.error ? <p className="authform__error">{state.error}</p> : null}
       <button className="authform__submit" type="submit" disabled={pending}>
         {pending ? "…" : isSignUp ? "Create account" : "Sign in"}

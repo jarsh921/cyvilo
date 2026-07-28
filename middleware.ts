@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 import { RESERVED_SLUGS } from "@/lib/slug";
+import { logger } from "@/lib/logger";
 
 // Edge runtime: no `sharp`, no direct Postgres driver here. Custom-domain
 // resolution below calls a narrow PostgREST RPC (public.resolve_domain_slug)
@@ -71,10 +72,21 @@ async function resolveCustomDomainSlug(hostname: string): Promise<string | null>
         body: JSON.stringify({ lookup_domain: hostname }),
       }
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // A real visitor on a real custom domain hits a hard wall here
+      // (falls through to "domain not configured") if this endpoint is
+      // ever actually down -- worth knowing about, not just silently
+      // eating.
+      logger.error("resolve_domain_slug RPC returned non-OK", { hostname, status: res.status });
+      return null;
+    }
     const slug = await res.json();
     return typeof slug === "string" && slug ? slug : null;
-  } catch {
+  } catch (err) {
+    logger.error("resolve_domain_slug RPC failed", {
+      hostname,
+      err: err instanceof Error ? err : undefined,
+    });
     return null;
   }
 }

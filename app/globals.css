@@ -715,6 +715,27 @@ img {
   display: block;
 }
 
+/* ===== Dashboard nav (persists across /dashboard/*) ===== */
+.dashnav__bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px clamp(20px, 5vw, 40px);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.dashnav__brand {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: 1.1rem;
+  letter-spacing: -0.01em;
+}
+
 /* ===== Dashboard ===== */
 .dash {
   max-width: 560px;
@@ -723,13 +744,6 @@ img {
   flex-direction: column;
   gap: 40px;
   padding-bottom: 80px;
-}
-
-.dash__header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding-top: 12px;
 }
 
 .dash__title {
@@ -1039,6 +1053,51 @@ img {
   align-items: center;
   gap: 16px;
   margin-top: 14px;
+}
+
+.livelink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.livelink__url {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink);
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: text;
+}
+
+.livelink__copy {
+  flex-shrink: 0;
+  border: 1px solid var(--line-strong);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+
+.livelink__copy:hover,
+.livelink__copy:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ===== Marketing ===== */

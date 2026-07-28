@@ -1,3 +1,5 @@
+import { logger } from "@/lib/logger";
+
 export interface ImageModerationResult {
   decision: "approved" | "rejected" | "skipped";
   reason: string | null;
@@ -20,6 +22,10 @@ export async function moderateImage(
   const apiUser = process.env.SIGHTENGINE_API_USER;
   const apiSecret = process.env.SIGHTENGINE_API_SECRET;
   if (!apiUser || !apiSecret) {
+    // Loud even though this is the expected dev-mode fallback -- the one
+    // place this must never fire silently is production, where it'd mean
+    // photos are going up completely unmoderated.
+    logger.warn("Sightengine not configured -- photo moderation skipped");
     return { decision: "skipped", reason: null, confidence: null, raw: null };
   }
 
@@ -42,11 +48,17 @@ export async function moderateImage(
       // dev fallback above rather than introducing a new one.
       signal: AbortSignal.timeout(8000),
     });
-  } catch {
+  } catch (err) {
+    logger.warn("Sightengine request timed out or failed -- photo moderation skipped", {
+      err: err instanceof Error ? err : undefined,
+    });
     return { decision: "skipped", reason: null, confidence: null, raw: { status: "timeout_or_network_error" } };
   }
 
   if (!res.ok) {
+    logger.warn("Sightengine returned a non-OK response -- photo moderation skipped", {
+      status: res.status,
+    });
     return {
       decision: "skipped",
       reason: null,

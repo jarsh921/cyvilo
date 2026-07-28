@@ -4,8 +4,8 @@ import { getUserSafely } from "@/lib/supabase/getUserSafely";
 import { getMyPage } from "@/lib/dashboard/getMyPage";
 import { getMySubscription } from "@/lib/dashboard/getMySubscription";
 import { getMyReferralInfo } from "@/lib/dashboard/getMyReferralInfo";
-import { CreatePageForm } from "./CreatePageForm";
-import { PageEditor } from "./PageEditor";
+import { CreatePageForm } from "../CreatePageForm";
+import { PageEditor } from "../PageEditor";
 
 export default async function DashboardPage() {
   const supabase = await createClient();

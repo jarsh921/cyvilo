@@ -17,6 +17,7 @@ import { checkModerationRateLimit } from "@/lib/moderation/rateLimit";
 import { isAdultPlatformUrl } from "@/lib/moderation/adultPlatforms";
 import { isValidThemeId } from "@/lib/themes/registry";
 import { getUserSafely } from "@/lib/supabase/getUserSafely";
+import { computeReorder } from "@/lib/links/reorder";
 
 export type FormState = { error: string | null };
 
@@ -313,28 +314,16 @@ export async function moveLink(
     .order("id", { ascending: true });
 
   if (!links) return;
-  const index = links.findIndex((l) => l.id === linkId);
-  const swapWith = direction === "up" ? index - 1 : index + 1;
-  if (index < 0 || swapWith < 0 || swapWith >= links.length) return;
-
-  // Swap positions in the in-memory list, then renumber the whole page's
-  // links sequentially (0..n-1) and write all of it back -- rather than
-  // just swapping sort_order between the two target rows. Swapping two
-  // VALUES is a no-op if they happen to already be equal, which old data
-  // (pages that hit the count()-based sort_order bug this replaced) can
-  // still have sitting in the DB; a move on such a page would silently do
-  // nothing and then look "reverted" once the UI re-synced. Renumbering
-  // from the current order is self-healing -- it can't produce a no-op
-  // move regardless of what sort_order values were already there, and it
-  // cleans up any pre-existing duplicates the first time a page's links
-  // are touched. At most MAX_LINKS_PER_PAGE (10) rows, so the extra
-  // writes are negligible.
-  const reordered = [...links];
-  [reordered[index], reordered[swapWith]] = [reordered[swapWith], reordered[index]];
+  // Renumbers ALL of the page's links (0..n-1), not just the two target
+  // rows -- see lib/links/reorder.ts for why (self-healing against
+  // duplicate sort_order values from old data). At most
+  // MAX_LINKS_PER_PAGE (10) rows, so the extra writes are negligible.
+  const updates = computeReorder(links, linkId, direction);
+  if (!updates) return;
 
   await Promise.all(
-    reordered.map((link, i) =>
-      supabase.from("links").update({ sort_order: i }).eq("id", link.id)
+    updates.map((u) =>
+      supabase.from("links").update({ sort_order: u.sort_order }).eq("id", u.id)
     )
   );
 

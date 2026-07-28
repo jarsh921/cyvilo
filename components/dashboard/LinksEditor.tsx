@@ -35,6 +35,7 @@ export function LinksEditor({
   const [label, setLabel] = useState("");
   const [url, setUrl] = useState("");
   const [isExclusive, setIsExclusive] = useState(false);
+  const [prevState, setPrevState] = useState(state);
   const adultPlatformDetected = checkIsAdultPlatform(url);
   const atLimit = links.length >= MAX_LINKS_PER_PAGE;
 
@@ -61,13 +62,17 @@ export function LinksEditor({
     }
   );
 
-  useEffect(() => {
+  // Resets the form once a submit succeeds -- adjusted during render
+  // (React's sanctioned pattern for "state changed, react to it") rather
+  // than in an effect, so the reset can't lag a render behind the result.
+  if (state !== prevState) {
+    setPrevState(state);
     if (state !== initialState && !state.error) {
       setLabel("");
       setUrl("");
       setIsExclusive(false);
     }
-  }, [state]);
+  }
 
   // Covers add/move/delete uniformly -- all three funnel through the same
   // optimistic list, so one effect keeps the preview's links in sync with
