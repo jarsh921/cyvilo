@@ -18,6 +18,22 @@ export function UpdatePasswordForm() {
     }
   }, [state.success, router]);
 
+  // router.push/refresh don't resolve to a visible change until the
+  // dashboard's own server data is ready -- without this, the form just
+  // sits there looking untouched for however long that takes (worse under
+  // the known Supabase Auth latency spikes elsewhere in this app), which
+  // reads as "did that even work?" rather than "hang on".
+  if (state.success) {
+    return (
+      <div className="authform">
+        <h1 className="authform__heading">Set a new password</h1>
+        <p className="authform__hint" style={{ textAlign: "center" }}>
+          Password updated — taking you to your dashboard…
+        </p>
+      </div>
+    );
+  }
+
   return (
     <form className="authform" action={action}>
       <h1 className="authform__heading">Set a new password</h1>
