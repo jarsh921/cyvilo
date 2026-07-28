@@ -57,7 +57,10 @@ export async function createCheckoutUrl(
     subscription_data: { metadata: { owner_id: user.id, plan: "standard" } },
     ...(appliesReferralDiscount
       ? { discounts: [{ coupon: STRIPE_COUPON_REFERRAL_50 }] }
-      : {}),
+      // Stripe rejects mixing `discounts` with `allow_promotion_codes` on
+      // the same session -- only offer the manual-entry field when the
+      // automatic referral discount isn't already being applied.
+      : { allow_promotion_codes: true }),
     success_url: successUrl.toString(),
     cancel_url: `${appUrl}/dashboard?billing=cancelled`,
   });
