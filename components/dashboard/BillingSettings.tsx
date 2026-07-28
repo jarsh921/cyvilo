@@ -34,6 +34,13 @@ export function BillingSettings({
   const urlInputRef = useRef<HTMLInputElement>(null);
   const active = isSubscriptionActive(subscription);
   const isPublished = pageStatus === "published";
+  // The public page independently requires status "published" AND an
+  // active/trialing subscription (see lib/tenant/getPage.ts) -- a lapsed
+  // subscription takes the page down for visitors even if pages.status
+  // still says "published" (canceling via Stripe doesn't itself flip that
+  // column). Without this, the dashboard could keep showing "Live" and
+  // the copyable live-link box for a page nobody can actually reach.
+  const isLive = isPublished && active;
 
   // navigator.clipboard needs a secure context (HTTPS, or the literal host
   // "localhost") -- silently unavailable on plain-HTTP dev hosts like
@@ -93,9 +100,9 @@ export function BillingSettings({
           <div className="domainrow__header">
             <span className="domainrow__name">{PLAN_LABEL[subscription.plan] ?? subscription.plan}</span>
             <span
-              className={`domainrow__status ${active ? "domainrow__status--ok" : ""}`}
+              className={`domainrow__status ${isLive ? "domainrow__status--ok" : ""}`}
             >
-              {isPublished ? "Live" : "Draft"}
+              {isLive ? "Live" : isPublished ? "Inactive" : "Draft"}
             </span>
           </div>
           {subscription.cancel_at_period_end && subscription.current_period_end ? (
@@ -103,12 +110,19 @@ export function BillingSettings({
               Cancels on {new Date(subscription.current_period_end).toLocaleDateString()}.
             </p>
           ) : null}
+          {isPublished && !active ? (
+            <p className="authform__hint" style={{ marginTop: 10 }}>
+              Your subscription isn&apos;t active, so this page isn&apos;t
+              reachable by visitors right now, even though it&apos;s marked
+              published.
+            </p>
+          ) : null}
           {!isPublished && !hasPhoto ? (
             <p className="authform__hint" style={{ marginTop: 10 }}>
               Add a photo above before publishing.
             </p>
           ) : null}
-          {isPublished ? (
+          {isLive ? (
             <div className="livelink">
               <input
                 ref={urlInputRef}
