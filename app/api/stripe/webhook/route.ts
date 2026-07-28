@@ -31,7 +31,12 @@ async function upsertSubscriptionRow(sub: Stripe.Subscription) {
       plan,
       status: sub.status,
       current_period_end: periodEndFromSubscription(sub),
-      cancel_at_period_end: sub.cancel_at_period_end,
+      // The Billing Portal's "cancel at period end" flow sets `cancel_at`
+      // (a specific timestamp) rather than the older cancel_at_period_end
+      // boolean -- both mean the same thing for a self-serve customer
+      // (the portal never offers an arbitrary custom cancel date), so
+      // either one flags it here.
+      cancel_at_period_end: sub.cancel_at_period_end || !!sub.cancel_at,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "stripe_subscription_id" }
