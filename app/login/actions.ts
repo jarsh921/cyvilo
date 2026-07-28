@@ -36,11 +36,16 @@ export async function signUp(
 ): Promise<AuthActionState> {
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
+  const confirmPassword = String(formData.get("confirm_password") ?? "");
   const referralCode = String(formData.get("ref") ?? "");
 
   if (!isValidEmail(email)) return { error: "Enter a valid email address." };
   const passwordError = validatePassword(password);
   if (passwordError) return { error: passwordError };
+  // Client already blocks a mismatched submit -- this is only a backstop
+  // against a submission that bypassed that check (JS disabled, direct
+  // POST, etc.).
+  if (password !== confirmPassword) return { error: "Passwords do not match." };
 
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({

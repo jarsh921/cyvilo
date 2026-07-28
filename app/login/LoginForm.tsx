@@ -14,6 +14,75 @@ import { PASSWORD_REQUIREMENTS_MESSAGE } from "@/lib/validation";
 
 const initialState: AuthActionState = { error: null };
 
+function EyeIcon({ open }: { open: boolean }) {
+  return open ? (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+      />
+      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
+  ) : (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M3 3l18 18M10.6 10.7a3 3 0 0 0 4.2 4.2M6.9 6.9C3.9 8.6 2 12 2 12s4 7 11 7c1.9 0 3.6-.5 5.1-1.2M17.3 17.3C19.7 15.7 21 13 21 13s-4-7-11-7c-.6 0-1.2.05-1.8.15"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function PasswordField({
+  id,
+  name,
+  value,
+  onChange,
+  autoComplete,
+  pattern,
+  title,
+}: {
+  id: string;
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+  autoComplete: string;
+  pattern?: string;
+  title?: string;
+}) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <div className="authform__passwordwrap">
+      <input
+        className="authform__input"
+        id={id}
+        name={name}
+        type={visible ? "text" : "password"}
+        required
+        minLength={8}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        autoComplete={autoComplete}
+        pattern={pattern}
+        title={title}
+      />
+      <button
+        type="button"
+        className="authform__eyetoggle"
+        onClick={() => setVisible((v) => !v)}
+        aria-label={visible ? "Hide password" : "Show password"}
+        aria-pressed={visible}
+      >
+        <EyeIcon open={visible} />
+      </button>
+    </div>
+  );
+}
+
 export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -25,6 +94,8 @@ export function LoginForm() {
   const [isSignUp, setIsSignUp] = useState(
     () => searchParams.get("mode") === "signup"
   );
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const referralCode = searchParams.get("ref");
   const [signInState, signInAction, signInPending] = useActionState(
     signIn,
@@ -134,9 +205,17 @@ export function LoginForm() {
   const action = isSignUp ? signUpAction : signInAction;
   const state = isSignUp ? signUpState : signInState;
   const pending = isSignUp ? signUpPending : signInPending;
+  const passwordsMismatch =
+    isSignUp && confirmPassword.length > 0 && password !== confirmPassword;
 
   return (
-    <form className="authform" action={action}>
+    <form
+      className="authform"
+      action={async (formData: FormData) => {
+        if (passwordsMismatch) return;
+        await action(formData);
+      }}
+    >
       <h1 className="authform__heading">{heading}</h1>
       {isSignUp && referralCode ? (
         <input type="hidden" name="ref" value={referralCode} />
@@ -160,19 +239,34 @@ export function LoginForm() {
       <label className="authform__label" htmlFor="password">
         Password
       </label>
-      <input
-        className="authform__input"
+      <PasswordField
         id="password"
         name="password"
-        type="password"
-        required
-        minLength={8}
+        value={password}
+        onChange={setPassword}
         autoComplete={isSignUp ? "new-password" : "current-password"}
         pattern={
           isSignUp ? "(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}" : undefined
         }
         title={isSignUp ? PASSWORD_REQUIREMENTS_MESSAGE : undefined}
       />
+      {isSignUp ? (
+        <>
+          <label className="authform__label" htmlFor="confirm_password">
+            Confirm password
+          </label>
+          <PasswordField
+            id="confirm_password"
+            name="confirm_password"
+            value={confirmPassword}
+            onChange={setConfirmPassword}
+            autoComplete="new-password"
+          />
+          {passwordsMismatch ? (
+            <p className="authform__error">Passwords do not match.</p>
+          ) : null}
+        </>
+      ) : null}
       {isSignUp ? (
         <p className="authform__hint" style={{ marginTop: 4 }}>
           {PASSWORD_REQUIREMENTS_MESSAGE}
@@ -188,13 +282,21 @@ export function LoginForm() {
         </button>
       )}
       {state.error ? <p className="authform__error">{state.error}</p> : null}
-      <button className="authform__submit" type="submit" disabled={pending}>
+      <button
+        className="authform__submit"
+        type="submit"
+        disabled={pending || passwordsMismatch}
+      >
         {pending ? "…" : isSignUp ? "Create account" : "Sign in"}
       </button>
       <button
         className="authform__switch"
         type="button"
-        onClick={() => setIsSignUp((v) => !v)}
+        onClick={() => {
+          setIsSignUp((v) => !v);
+          setPassword("");
+          setConfirmPassword("");
+        }}
       >
         {isSignUp ? "Have an account? Sign in" : "New here? Create an account"}
       </button>

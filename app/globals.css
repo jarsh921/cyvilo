@@ -601,6 +601,35 @@ img {
   color: var(--ink);
 }
 
+.authform__passwordwrap {
+  position: relative;
+  display: flex;
+}
+
+.authform__passwordwrap .authform__input {
+  flex: 1;
+  padding-right: 2.6em;
+}
+
+.authform__eyetoggle {
+  position: absolute;
+  top: 50%;
+  right: 0.7em;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  padding: 4px;
+}
+
+.authform__eyetoggle:hover,
+.authform__eyetoggle:focus-visible {
+  color: var(--ink);
+}
+
 .authform__error {
   color: #e0704f;
   font-size: 0.82rem;
