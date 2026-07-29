@@ -70,19 +70,33 @@ export function AutoFitText({
     // The first fit() can run before the custom web font has actually
     // finished loading (measuring against a fallback font's narrower
     // metrics instead) -- much more likely on a real phone's own network
-    // than on a warm desktop dev setup, which is why this reliably looked
-    // fixed on desktop but not on an iPhone. A pure font swap doesn't
-    // change either element's box size, so ResizeObserver alone never
-    // catches it; document.fonts.ready is the direct signal for "safe to
-    // trust measurements now."
+    // than on a warm desktop dev setup. A pure font swap doesn't change
+    // either element's box size, so ResizeObserver alone never catches it.
     let cancelled = false;
     document.fonts?.ready.then(() => {
       if (!cancelled) fit();
     });
 
+    // Belt-and-suspenders on top of the above: real-device testing (iOS
+    // Safari and iOS Chrome, which is WebKit under the hood too) has shown
+    // this still isn't reliably caught even with the document.fonts.ready
+    // hook -- Turbopack's -s.p. hashed font URLs, `font-display: swap`
+    // timing, and/or WebKit-specific flexbox width reporting on
+    // .linktile__label (min-width:0 in a nested flex column) are all
+    // plausible contributors that couldn't be pinned down or reproduced in
+    // desktop Chromium automation. Rather than keep guessing at the exact
+    // mechanism, a couple of cheap staggered re-checks shortly after mount
+    // catch it regardless of which of those (or something else) is at play.
+    const retryTimers = [120, 400, 1000, 2000].map((delay) =>
+      setTimeout(() => {
+        if (!cancelled) fit();
+      }, delay)
+    );
+
     return () => {
       cancelled = true;
       ro.disconnect();
+      retryTimers.forEach(clearTimeout);
     };
   }, [children, remeasureKey]);
 
