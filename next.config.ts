@@ -8,9 +8,11 @@ const nextConfig: NextConfig = {
 };
 
 export default withSentryConfig(nextConfig, {
-  // Source map upload needs SENTRY_ORG/SENTRY_PROJECT/SENTRY_AUTH_TOKEN,
-  // none of which exist yet -- silent:true keeps the build quiet about
-  // that instead of warning on every build until they're set.
+  // SENTRY_ORG/SENTRY_PROJECT/SENTRY_AUTH_TOKEN are configured now --
+  // verified locally (debug:true) that source map upload actually succeeds
+  // against them ("Successfully uploaded source maps to Sentry", with real
+  // chunk-upload/assemble round trips). silent:true just keeps normal
+  // build output quiet; it doesn't affect whether the upload itself runs.
   silent: true,
   org: process.env.SENTRY_ORG,
   project: process.env.SENTRY_PROJECT,
