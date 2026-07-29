@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, type ReactNode, type Ref } from "react";
+import { isAutoFitDebugEnabled, log as debugLog } from "@/lib/debug/autoFitDebug";
 
 const MIN_SCALE = 0.4;
 
@@ -37,33 +38,58 @@ export function AutoFitText({
     const el = ref.current;
     if (!el) return;
 
-    function fit() {
-      if (!el) return;
-      const parent = el.parentElement;
-      if (!parent) return;
-      el.style.whiteSpace = "nowrap";
-      el.style.fontSize = "";
-      const baseSize = parseFloat(window.getComputedStyle(el).fontSize);
-      // clientWidth is the parent's padding-box width -- .hero__content has
-      // real left/right padding, so this element's actual available width
-      // is that minus the padding, not the full padded box.
-      const parentStyle = window.getComputedStyle(parent);
-      const available =
-        parent.clientWidth -
-        parseFloat(parentStyle.paddingLeft) -
-        parseFloat(parentStyle.paddingRight);
-      const natural = el.scrollWidth;
-      if (available <= 0 || natural <= available) return;
+    const debug = isAutoFitDebugEnabled();
+    const label = typeof children === "string" ? children.slice(0, 24) : `<${as}>`;
 
-      const scale = Math.max(MIN_SCALE, available / natural);
-      el.style.fontSize = `${baseSize * scale}px`;
-      if (scale <= MIN_SCALE && el.scrollWidth > available) {
-        el.style.whiteSpace = "normal";
+    function fit(trigger: string) {
+      if (!el) return;
+      try {
+        const parent = el.parentElement;
+        if (!parent) {
+          if (debug) debugLog(`[${label}] ${trigger}: no parentElement`);
+          return;
+        }
+        el.style.whiteSpace = "nowrap";
+        el.style.fontSize = "";
+        const baseSize = parseFloat(window.getComputedStyle(el).fontSize);
+        // clientWidth is the parent's padding-box width -- .hero__content has
+        // real left/right padding, so this element's actual available width
+        // is that minus the padding, not the full padded box.
+        const parentStyle = window.getComputedStyle(parent);
+        const available =
+          parent.clientWidth -
+          parseFloat(parentStyle.paddingLeft) -
+          parseFloat(parentStyle.paddingRight);
+        const natural = el.scrollWidth;
+
+        if (debug) {
+          debugLog(
+            `[${label}] ${trigger}: fonts=${document.fonts?.status} base=${baseSize.toFixed(2)}px avail=${available.toFixed(1)} natural=${natural}`
+          );
+        }
+
+        if (available <= 0 || natural <= available) return;
+
+        const scale = Math.max(MIN_SCALE, available / natural);
+        el.style.fontSize = `${baseSize * scale}px`;
+        const stillOverflows = el.scrollWidth > available;
+        if (scale <= MIN_SCALE && stillOverflows) {
+          el.style.whiteSpace = "normal";
+        }
+
+        if (debug) {
+          debugLog(
+            `[${label}] ${trigger}: SHRUNK scale=${scale.toFixed(3)} finalPx=${(baseSize * scale).toFixed(2)} stillOverflows=${stillOverflows}`
+          );
+        }
+      } catch (err) {
+        if (debug) debugLog(`[${label}] ${trigger}: THREW ${String(err)}`);
+        throw err;
       }
     }
 
-    fit();
-    const ro = new ResizeObserver(fit);
+    fit("initial");
+    const ro = new ResizeObserver(() => fit("resize-observer"));
     ro.observe(el);
     if (el.parentElement) ro.observe(el.parentElement);
 
@@ -74,7 +100,7 @@ export function AutoFitText({
     // either element's box size, so ResizeObserver alone never catches it.
     let cancelled = false;
     document.fonts?.ready.then(() => {
-      if (!cancelled) fit();
+      if (!cancelled) fit("fonts-ready");
     });
 
     // Belt-and-suspenders on top of the above: real-device testing (iOS
@@ -89,7 +115,7 @@ export function AutoFitText({
     // catch it regardless of which of those (or something else) is at play.
     const retryTimers = [120, 400, 1000, 2000].map((delay) =>
       setTimeout(() => {
-        if (!cancelled) fit();
+        if (!cancelled) fit(`retry-${delay}`);
       }, delay)
     );
 
@@ -98,7 +124,7 @@ export function AutoFitText({
       ro.disconnect();
       retryTimers.forEach(clearTimeout);
     };
-  }, [children, remeasureKey]);
+  }, [children, remeasureKey, as]);
 
   if (as === "h1") return <h1 ref={ref as Ref<HTMLHeadingElement>} className={className}>{children}</h1>;
   if (as === "p") return <p ref={ref as Ref<HTMLParagraphElement>} className={className}>{children}</p>;
