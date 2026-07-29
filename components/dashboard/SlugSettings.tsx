@@ -55,6 +55,12 @@ export function SlugSettings({
           maxLength={SLUG_MAX_LENGTH}
           title="3-30 lowercase letters, numbers, or hyphens, starting and ending with a letter or number."
           autoComplete="off"
+          onChange={(e) => {
+            const input = e.currentTarget;
+            const { selectionStart, selectionEnd } = input;
+            input.value = input.value.toLowerCase();
+            input.setSelectionRange(selectionStart, selectionEnd);
+          }}
         />
         <p className="authform__hint" style={{ marginTop: 4 }}>
           Changing this breaks any links you&apos;ve already shared to {slug}.
