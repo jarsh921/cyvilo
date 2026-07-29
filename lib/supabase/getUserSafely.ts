@@ -1,15 +1,18 @@
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import * as Sentry from "@sentry/nextjs";
 import { logger } from "@/lib/logger";
 
-// Was 4000 -- bumped after reports of getting bounced to /login right after
-// a successful Stripe checkout redirect, which is the worst possible
-// moment for a false "not signed in": the session is fine, this call just
-// hit one of the multi-second Supabase Auth latency spikes described
-// below. A longer budget trades a bit of worst-case wait for meaningfully
-// fewer false bounces; it still doesn't fully cover the ~10-13s spikes
-// observed in testing, which remains a Supabase-side characteristic, not
-// something app code can fully absorb.
-const GET_USER_TIMEOUT_MS = 7000;
+// Was 4000, then 7000 -- bumped again after a real report of getting
+// bounced to /login right after returning from the Stripe billing portal,
+// the worst possible moment for a false "not signed in": the session was
+// fine, this call just hit one of the multi-second Supabase Auth latency
+// spikes described below, and 7000 still isn't enough to reliably cover
+// the ~10-13s spikes observed in testing. Now that the dashboard route has
+// its own loading.tsx, a longer worst-case wait shows a loading state
+// instead of a blank/frozen-looking page, so there's less reason to keep
+// this tight -- trading a bit more worst-case latency for meaningfully
+// fewer false bounces is the right tradeoff here.
+const GET_USER_TIMEOUT_MS = 15000;
 
 /**
  * supabase.auth.getUser() re-validates the session against Supabase's auth
@@ -40,6 +43,16 @@ export async function getUserSafely(
   if (timedOut) {
     logger.warn("getUser() timed out -- treating as signed out", {
       timeoutMs: GET_USER_TIMEOUT_MS,
+    });
+    // logger.warn alone only reaches Vercel's own (short-retention) function
+    // logs -- this specific fail-closed path is the one that bounces a
+    // genuinely-signed-in person to /login (e.g. right after returning from
+    // the Stripe billing portal), so it's worth its own durable, queryable
+    // record of how often that's actually happening in production, not
+    // just a console line that rotates out within hours.
+    Sentry.captureMessage("getUser() timed out -- treating as signed out", {
+      level: "warning",
+      extra: { timeoutMs: GET_USER_TIMEOUT_MS },
     });
   }
   return result;

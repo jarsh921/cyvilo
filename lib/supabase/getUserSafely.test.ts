@@ -6,6 +6,10 @@ import { getUserSafely } from "./getUserSafely";
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
+vi.mock("@sentry/nextjs", () => ({
+  captureMessage: vi.fn(),
+  captureException: vi.fn(),
+}));
 
 function fakeSupabase(getUserImpl: () => Promise<{ data: { user: unknown } }>) {
   return { auth: { getUser: getUserImpl } } as never;
@@ -37,22 +41,27 @@ describe("getUserSafely", () => {
     );
 
     const promise = getUserSafely(supabase);
-    await vi.advanceTimersByTimeAsync(7000);
+    await vi.advanceTimersByTimeAsync(15000);
     const result = await promise;
     expect(result.data.user).toBeNull();
   });
 
-  it("logs a warning when the timeout branch is the one that actually wins", async () => {
+  it("logs a warning and reports to Sentry when the timeout branch is the one that actually wins", async () => {
     const { logger } = await import("@/lib/logger");
+    const Sentry = await import("@sentry/nextjs");
     const supabase = fakeSupabase(() => new Promise(() => {}));
 
     const promise = getUserSafely(supabase);
-    await vi.advanceTimersByTimeAsync(7000);
+    await vi.advanceTimersByTimeAsync(15000);
     await promise;
 
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining("timed out"),
       expect.any(Object)
+    );
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      expect.stringContaining("timed out"),
+      expect.objectContaining({ level: "warning" })
     );
   });
 
