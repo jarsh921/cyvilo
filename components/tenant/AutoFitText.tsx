@@ -68,11 +68,22 @@ export function AutoFitText({
           );
         }
 
-        if (available <= 0 || natural <= available) return;
+        // scrollWidth/clientWidth are both integer-rounded, but the actual
+        // rendered text layout (and whether text-overflow:ellipsis decides
+        // to kick in) is sub-pixel precise. A scale computed to exactly
+        // fill `available` with zero margin can render a fraction of a
+        // pixel over after the browser snaps the computed font-size to its
+        // own hinting/kerning grid -- scrollWidth and clientWidth can both
+        // round to the same integer and look like a perfect fit while the
+        // real layout is still overflowing by (e.g.) 0.1px, which is
+        // enough to trigger the ellipsis. A 1px margin is comfortably
+        // larger than that kind of rounding error.
+        const target = available - 1;
+        if (target <= 0 || natural <= target) return;
 
-        const scale = Math.max(MIN_SCALE, available / natural);
+        const scale = Math.max(MIN_SCALE, target / natural);
         el.style.fontSize = `${baseSize * scale}px`;
-        const stillOverflows = el.scrollWidth > available;
+        const stillOverflows = el.scrollWidth > target;
         if (scale <= MIN_SCALE && stillOverflows) {
           el.style.whiteSpace = "normal";
         }

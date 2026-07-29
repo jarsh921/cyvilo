@@ -372,6 +372,17 @@ img {
   flex-direction: column;
   gap: 0.3em;
   min-width: 0;
+  /* Without an explicit flex-basis, this column's width tracks its own
+     child's content size -- including the title span mid-measurement,
+     when AutoFitText briefly forces it to white-space:nowrap at full
+     size to read its natural width. That makes the "available space"
+     AutoFitText measures a moving target: it reads this element's
+     width while it's temporarily inflated to match the unshrunk title,
+     not the row's real remaining space after the arrow icon. flex:1
+     with a 0% basis decouples this column's width from its content
+     entirely, so it always reports the same stable width regardless of
+     what its children are doing mid-measurement. */
+  flex: 1 1 0%;
 }
 
 .linktile__title {
