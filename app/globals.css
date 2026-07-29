@@ -31,6 +31,13 @@
 html {
   color-scheme: dark;
   height: 100%;
+  /* Mobile Safari can auto-inflate rendered font size for readability,
+     independent of and after any JS-calculated pixel size is applied
+     (e.g. AutoFitText's shrink-to-fit) -- exactly the kind of thing that
+     can look correctly sized on desktop and still overflow on a real
+     iPhone. This is the standard, safe way to opt out of that entirely. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 html,

@@ -66,7 +66,24 @@ export function AutoFitText({
     const ro = new ResizeObserver(fit);
     ro.observe(el);
     if (el.parentElement) ro.observe(el.parentElement);
-    return () => ro.disconnect();
+
+    // The first fit() can run before the custom web font has actually
+    // finished loading (measuring against a fallback font's narrower
+    // metrics instead) -- much more likely on a real phone's own network
+    // than on a warm desktop dev setup, which is why this reliably looked
+    // fixed on desktop but not on an iPhone. A pure font swap doesn't
+    // change either element's box size, so ResizeObserver alone never
+    // catches it; document.fonts.ready is the direct signal for "safe to
+    // trust measurements now."
+    let cancelled = false;
+    document.fonts?.ready.then(() => {
+      if (!cancelled) fit();
+    });
+
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
   }, [children, remeasureKey]);
 
   if (as === "h1") return <h1 ref={ref as Ref<HTMLHeadingElement>} className={className}>{children}</h1>;
