@@ -1,10 +1,19 @@
 "use server";
 
+import { after } from "next/server";
 import { createClient } from "@/lib/supabase/serverClient";
 import { isValidEmail, validatePassword } from "@/lib/validation";
 import { recordReferral } from "@/lib/referrals";
+import { sendRedditConversionEvent } from "@/lib/reddit/conversionsApi";
 
-export type AuthActionState = { error: string | null; success?: boolean };
+export type AuthActionState = {
+  error: string | null;
+  success?: boolean;
+  // Only set on a successful signUp -- the client fires the matching
+  // Reddit Pixel SignUp event with this same id so it dedupes against the
+  // server-side Conversions API event sent below.
+  redditConversionId?: string;
+};
 
 // signIn/signUp deliberately return a success flag instead of calling
 // redirect() here: a server-side redirect() from inside a Server Action
@@ -73,7 +82,25 @@ export async function signUp(
     await recordReferral(data.user.id, referralCode);
   }
 
-  return { error: null, success: true };
+  // Not awaited: after() schedules this to run once the response has been
+  // sent, so a slow/unreachable Reddit API never adds latency to signup --
+  // and unlike a bare fire-and-forget call, Vercel keeps the function alive
+  // long enough for it to actually finish instead of freezing mid-request.
+  const redditConversionId = globalThis.crypto.randomUUID();
+  if (data.user) {
+    const userId = data.user.id;
+    const userEmail = data.user.email ?? email;
+    after(() =>
+      sendRedditConversionEvent({
+        eventType: "SignUp",
+        conversionId: redditConversionId,
+        email: userEmail,
+        externalId: userId,
+      })
+    );
+  }
+
+  return { error: null, success: true, redditConversionId };
 }
 
 export async function sendMagicLink(

@@ -11,6 +11,7 @@ import {
   type AuthActionState,
 } from "./actions";
 import { PASSWORD_REQUIREMENTS_MESSAGE } from "@/lib/validation";
+import { trackRedditEvent } from "@/lib/reddit/pixel";
 
 const initialState: AuthActionState = { error: null };
 
@@ -107,11 +108,14 @@ export function LoginForm() {
   );
 
   useEffect(() => {
+    if (signUpState.success) {
+      trackRedditEvent("SignUp", { conversionId: signUpState.redditConversionId });
+    }
     if (signInState.success || signUpState.success) {
       router.push("/dashboard");
       router.refresh();
     }
-  }, [signInState.success, signUpState.success, router]);
+  }, [signInState.success, signUpState.success, signUpState.redditConversionId, router]);
   const [magicState, magicAction, magicPending] = useActionState(
     sendMagicLink,
     initialState

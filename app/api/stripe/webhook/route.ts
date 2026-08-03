@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { stripe, STRIPE_COUPON_REFERRAL_50 } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
+import { sendRedditConversionEvent } from "@/lib/reddit/conversionsApi";
 
 export const runtime = "nodejs";
 
@@ -173,6 +174,20 @@ export async function POST(request: NextRequest) {
         if (ownerId) {
           await handleReferralOnFirstPayment(ownerId);
           await autoPublishIfReady(ownerId);
+
+          // session.id is a good conversion_id: unique per checkout, and
+          // stable if Stripe ever retries this webhook delivery.
+          await sendRedditConversionEvent({
+            eventType: "Purchase",
+            conversionId: session.id,
+            email: session.customer_details?.email ?? undefined,
+            externalId: ownerId,
+            value:
+              typeof session.amount_total === "number"
+                ? session.amount_total / 100
+                : undefined,
+            currency: session.currency ?? undefined,
+          });
         }
       }
       break;

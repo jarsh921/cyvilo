@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import {
   Big_Shoulders,
   Inter,
@@ -287,9 +288,18 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const redditPixelId = process.env.NEXT_PUBLIC_REDDIT_PIXEL_ID;
+
   return (
     <html lang="en" className={fontVariables}>
-      <body>{children}</body>
+      <body>
+        {redditPixelId ? (
+          <Script id="reddit-pixel" strategy="afterInteractive">
+            {`!function(w,d){if(!w.rdt){var p=w.rdt=function(){p.sendEvent?p.sendEvent.apply(p,arguments):p.callQueue.push(arguments)};p.callQueue=[];var t=d.createElement("script");t.src="https://www.redditstatic.com/ads/pixel.js?pixel_id=${redditPixelId}",t.async=!0;var s=d.getElementsByTagName("script")[0];s.parentNode.insertBefore(t,s)}}(window,document);rdt('init','${redditPixelId}');rdt('track', 'PageVisit');`}
+          </Script>
+        ) : null}
+        {children}
+      </body>
     </html>
   );
 }
