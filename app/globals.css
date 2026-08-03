@@ -1208,6 +1208,35 @@ img {
 }
 
 /* ===== Marketing ===== */
+.promobar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  padding: 0.7em 1em;
+  background: var(--accent);
+  color: var(--bg);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  transition: filter 0.2s ease;
+}
+
+.promobar:hover,
+.promobar:focus-visible {
+  filter: brightness(1.08);
+}
+
+.promobar__code {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 0.2em 0.55em;
+  background: var(--bg);
+  color: var(--accent);
+}
+
 .mkt__hero {
   display: flex;
   flex-direction: column;

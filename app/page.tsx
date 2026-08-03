@@ -6,6 +6,11 @@ import { ThemeCyclingPreview } from "@/components/marketing/ThemeCyclingPreview"
 export default function MarketingHome() {
   return (
     <div className="mkt">
+      <Link href="/login?mode=signup" className="promobar">
+        <span className="promobar__text">First month free</span>
+        <span className="promobar__code">XFREE</span>
+        <span aria-hidden="true">&rarr;</span>
+      </Link>
       <Header />
 
       <main>
