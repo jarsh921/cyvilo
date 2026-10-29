@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   // Lets the dev server accept requests (and HMR) from wildcard tenant
   // subdomains during local development, e.g. mackntease.lvh.me:3100.
   allowedDevOrigins: ["lvh.me", "*.lvh.me"],
+  // Hero photos live in Vercel Blob; next/image only proxies hosts listed here.
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
+  },
 };
 
 export default withSentryConfig(nextConfig, {

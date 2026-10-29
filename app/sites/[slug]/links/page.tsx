@@ -3,6 +3,7 @@ import { getPublishedPageBySlug } from "@/lib/tenant/getPage";
 import { LinkList } from "@/components/tenant/LinkList";
 
 export const runtime = "nodejs";
+export const revalidate = 60;
 
 export default async function TenantLinksPage({
   params,

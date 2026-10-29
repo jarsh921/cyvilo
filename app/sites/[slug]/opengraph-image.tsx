@@ -1,6 +1,10 @@
 import { ImageResponse } from "next/og";
 import { getPublishedPageBySlug } from "@/lib/tenant/getPage";
 
+// Each render fetches the hero photo from Blob and rasterizes a PNG, so
+// don't redo that for every link-preview crawler hit.
+export const revalidate = 600;
+
 export const alt = "Creator profile";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { TenantPage } from "@/lib/tenant/types";
@@ -28,11 +29,16 @@ export function Hero({
       <CyviloBadge interactive={interactive} />
       <main className="hero">
         {page.asset ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          // Through next/image so Vercel's image cache serves repeat views
+          // instead of every one downloading from Blob.
+          <Image
             className="hero__photo"
             src={page.asset.blob_url}
             alt={page.display_name}
+            fill
+            priority
+            sizes="100vw"
+            unoptimized={!page.asset.blob_url.startsWith("https://") && !page.asset.blob_url.startsWith("/")}
           />
         ) : null}
         <div className="hero__scrim" aria-hidden="true" />

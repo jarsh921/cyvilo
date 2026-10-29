@@ -76,10 +76,23 @@ export async function POST(request: NextRequest) {
   // Blob storage is only ever touched after approval -- a rejected photo
   // is never persisted, even temporarily. (analysis is already computed
   // above, in parallel with moderation, so no extra wait here.)
-  const blob = await put(`pages/${pageId}/photo-${Date.now()}.jpg`, file, {
-    access: "public",
-    contentType: "image/jpeg",
-  });
+  let blob: Awaited<ReturnType<typeof put>>;
+  try {
+    blob = await put(`pages/${pageId}/photo-${Date.now()}.jpg`, file, {
+      access: "public",
+      contentType: "image/jpeg",
+    });
+  } catch (err) {
+    // e.g. the Blob store is suspended or the token is invalid.
+    logger.error("Could not upload photo to Blob storage", {
+      err: err instanceof Error ? err : undefined,
+      pageId,
+    });
+    return NextResponse.json(
+      { error: "Photo storage is temporarily unavailable. Please try again later." },
+      { status: 503 }
+    );
+  }
 
   const { data: asset, error: assetError } = await supabase
     .from("assets")

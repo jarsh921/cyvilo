@@ -3,6 +3,9 @@ import { getPublishedPageBySlug } from "@/lib/tenant/getPage";
 import { Hero } from "@/components/tenant/Hero";
 
 export const runtime = "nodejs";
+// Public tenant pages read nothing request-specific (service-role fetch by
+// slug), so cache the render and let a 60s window absorb bot/crawler traffic.
+export const revalidate = 60;
 
 export default async function TenantHeroPage({
   params,
