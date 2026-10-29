@@ -5,6 +5,17 @@ const nextConfig: NextConfig = {
   // Lets the dev server accept requests (and HMR) from wildcard tenant
   // subdomains during local development, e.g. mackntease.lvh.me:3100.
   allowedDevOrigins: ["lvh.me", "*.lvh.me"],
+  // sharp loads its libvips shared library via dlopen, which file tracing
+  // can't see -- fresh Vercel builds shipped the binding without it
+  // ("libvips-cpp.so.8.18.3: cannot open shared object file"). Pin the
+  // linux-x64 runtime files into the upload route's bundle explicitly.
+  outputFileTracingIncludes: {
+    "/api/uploads/photo": [
+      "node_modules/sharp/**/*",
+      "node_modules/@img/sharp-linux-x64/**/*",
+      "node_modules/@img/sharp-libvips-linux-x64/**/*",
+    ],
+  },
 };
 
 export default withSentryConfig(nextConfig, {
