@@ -7,6 +7,12 @@ export const runtime = "nodejs";
 // slug), so cache the render and let a 60s window absorb bot/crawler traffic.
 export const revalidate = 60;
 
+// Returning no paths still matters: without this export Next renders a
+// dynamic segment on every request and `revalidate` has no effect.
+export function generateStaticParams() {
+  return [];
+}
+
 export default async function TenantHeroPage({
   params,
 }: {

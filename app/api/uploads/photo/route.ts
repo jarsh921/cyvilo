@@ -1,6 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { createClient } from "@/lib/supabase/serverClient";
+import { revalidateTenantPages } from "@/lib/tenant/revalidate";
 import { getUserSafely } from "@/lib/supabase/getUserSafely";
 import { moderateImage } from "@/lib/moderation/sightengine";
 import { logModerationEvent } from "@/lib/moderation/logEvent";
@@ -131,5 +132,6 @@ export async function POST(request: NextRequest) {
     })
     .eq("id", pageId);
 
+  revalidateTenantPages();
   return NextResponse.json({ ok: true, url: blob.url });
 }

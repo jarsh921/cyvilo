@@ -26,14 +26,21 @@ export async function getPublishedPageBySlug(
     .eq("status", "published")
     .maybeSingle();
 
-  if (error || !page) return null;
+  // Throw on a failed query rather than returning null: these pages are
+  // cached, so a null would cache a 404 over a live page, while an error
+  // keeps the last good copy being served.
+  if (error) throw new Error(`Could not load page "${slug}": ${error.message}`);
+  if (!page) return null;
 
-  const { data: subRows } = await supabase
+  const { data: subRows, error: subError } = await supabase
     .from("subscriptions")
     .select("status")
     .eq("owner_id", page.owner_id)
     .order("created_at", { ascending: false })
     .limit(1);
+  if (subError) {
+    throw new Error(`Could not load subscription for "${slug}": ${subError.message}`);
+  }
   const subStatus = subRows?.[0]?.status;
   if (subStatus !== "active" && subStatus !== "trialing") return null;
 

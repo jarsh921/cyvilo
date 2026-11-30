@@ -18,6 +18,7 @@ import { isAdultPlatformUrl } from "@/lib/moderation/adultPlatforms";
 import { isValidThemeId } from "@/lib/themes/registry";
 import { getUserSafely } from "@/lib/supabase/getUserSafely";
 import { computeReorder } from "@/lib/links/reorder";
+import { revalidateTenantPages } from "@/lib/tenant/revalidate";
 
 export type FormState = { error: string | null };
 
@@ -92,6 +93,7 @@ export async function changeSlug(
   }
 
   revalidatePath("/dashboard");
+  revalidateTenantPages();
   return { error: null };
 }
 
@@ -140,6 +142,7 @@ export async function updatePageDetails(
   if (error) return { error: error.message };
 
   revalidatePath("/dashboard");
+  revalidateTenantPages();
   return { error: null };
 }
 
@@ -171,6 +174,7 @@ export async function updateAppearance(
   if (error) return { error: error.message };
 
   revalidatePath("/dashboard");
+  revalidateTenantPages();
   return { error: null };
 }
 
@@ -203,6 +207,7 @@ export async function togglePublish(pageId: string, publish: boolean) {
     .eq("id", pageId);
 
   revalidatePath("/dashboard");
+  revalidateTenantPages();
 }
 
 export async function addLink(
@@ -284,6 +289,7 @@ export async function addLink(
   if (error) return { error: error.message };
 
   revalidatePath("/dashboard");
+  revalidateTenantPages();
   return { error: null };
 }
 
@@ -291,6 +297,7 @@ export async function deleteLink(linkId: string) {
   const { supabase } = await requireUser();
   await supabase.from("links").delete().eq("id", linkId);
   revalidatePath("/dashboard");
+  revalidateTenantPages();
 }
 
 export async function moveLink(
@@ -328,4 +335,5 @@ export async function moveLink(
   );
 
   revalidatePath("/dashboard");
+  revalidateTenantPages();
 }

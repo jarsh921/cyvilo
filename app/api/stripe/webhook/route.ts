@@ -4,6 +4,7 @@ import { stripe, STRIPE_COUPON_REFERRAL_50 } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase/server";
 import { logger } from "@/lib/logger";
 import { sendRedditConversionEvent } from "@/lib/reddit/conversionsApi";
+import { revalidateTenantPages } from "@/lib/tenant/revalidate";
 
 export const runtime = "nodejs";
 
@@ -216,5 +217,6 @@ export async function POST(request: NextRequest) {
       break;
   }
 
+  revalidateTenantPages();
   return NextResponse.json({ received: true });
 }
