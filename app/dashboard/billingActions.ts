@@ -4,6 +4,7 @@ import Stripe from "stripe";
 import { createClient } from "@/lib/supabase/serverClient";
 import { stripe, STRIPE_PRICE_STANDARD, STRIPE_COUPON_REFERRAL_50 } from "@/lib/stripe";
 import { validateCustomDomain } from "@/lib/validation";
+import { normalizeCustomDomain } from "@/lib/domainNames";
 import { recordReferral } from "@/lib/referrals";
 import { logger } from "@/lib/logger";
 
@@ -31,7 +32,7 @@ export async function createCheckoutUrl(
   } = await supabase.auth.getUser();
   if (!user) return { url: null, error: "Not signed in." };
 
-  const domain = customDomain?.trim().toLowerCase();
+  const domain = customDomain ? normalizeCustomDomain(customDomain) : undefined;
   if (domain) {
     const domainError = validateCustomDomain(domain);
     if (domainError) return { url: null, error: domainError };

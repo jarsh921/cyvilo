@@ -4,6 +4,7 @@ import { getUserSafely } from "@/lib/supabase/getUserSafely";
 import { getMyPage } from "@/lib/dashboard/getMyPage";
 import { getMySubscription } from "@/lib/dashboard/getMySubscription";
 import { getMyReferralInfo } from "@/lib/dashboard/getMyReferralInfo";
+import { markUnregisteredDomains } from "@/lib/domainRegistration";
 import { CreatePageForm } from "../CreatePageForm";
 import { PageEditor } from "../PageEditor";
 
@@ -67,9 +68,11 @@ export default async function DashboardPage() {
     );
   }
 
+  const domains = await markUnregisteredDomains(page.domains);
+
   return (
     <main style={{ minHeight: "100dvh", padding: "24px" }}>
-      <PageEditor page={page} subscription={subscription} referralInfo={referralInfo} />
+      <PageEditor page={{ ...page, domains }} subscription={subscription} referralInfo={referralInfo} />
     </main>
   );
 }

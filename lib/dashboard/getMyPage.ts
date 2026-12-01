@@ -18,7 +18,10 @@ export interface MyDomain {
   verification_status: string;
   dns_instructions: {
     verification?: { type: string; domain: string; value: string }[];
+    www?: { verified: boolean } | null;
   } | null;
+  /** Set on dashboard load for pending domains that don't exist in DNS. */
+  unregistered?: boolean;
 }
 
 export interface MyPage {

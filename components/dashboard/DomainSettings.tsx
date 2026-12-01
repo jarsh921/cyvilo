@@ -10,6 +10,7 @@ import {
 import type { MyDomain } from "@/lib/dashboard/getMyPage";
 import { REQUIRED_TRAFFIC_RECORDS } from "@/lib/vercelDomains";
 import { CUSTOM_DOMAIN_MAX_LENGTH } from "@/lib/validation";
+import { getRegistrableDomain, wwwCompanion } from "@/lib/domainNames";
 
 const initialState: FormState = { error: null };
 
@@ -68,7 +69,7 @@ export function DomainSettings({
         </form>
       ) : (
         domains.map((d) => (
-          <DomainRow key={d.id} pageId={pageId} domain={d} startTransition={startTransition} />
+          <DomainRow key={d.id} domain={d} startTransition={startTransition} />
         ))
       )}
     </section>
@@ -76,26 +77,25 @@ export function DomainSettings({
 }
 
 function DomainRow({
-  pageId,
   domain,
   startTransition,
 }: {
-  pageId: string;
   domain: MyDomain;
   startTransition: (fn: () => void | Promise<void>) => void;
 }) {
   const verified = domain.verification_status === "verified";
   const ownershipRecords = domain.dns_instructions?.verification ?? [];
-  // Simple heuristic, not exhaustive for multi-part TLDs (e.g. .co.uk):
-  // exactly two labels ("yourname.com") is treated as apex, anything with
-  // more ("vip.yourname.com") as a subdomain.
-  const isApex = domain.domain.split(".").length === 2;
-  const trafficRecord = isApex
-    ? { ...REQUIRED_TRAFFIC_RECORDS.apex, name: "@" }
-    : {
-        ...REQUIRED_TRAFFIC_RECORDS.subdomain,
-        name: domain.domain.split(".")[0],
-      };
+  const www = wwwCompanion(domain.domain);
+  const wwwPending = !!www && !domain.dns_instructions?.www?.verified;
+  // A root domain needs two records: its own, plus one for the www address.
+  const trafficRecords = www
+    ? [REQUIRED_TRAFFIC_RECORDS.apex, REQUIRED_TRAFFIC_RECORDS.subdomain]
+    : [
+        {
+          ...REQUIRED_TRAFFIC_RECORDS.subdomain,
+          name: domain.domain.split(".")[0],
+        },
+      ];
 
   return (
     <div className="domainrow">
@@ -104,13 +104,28 @@ function DomainRow({
         <span
           className={`domainrow__status ${verified ? "domainrow__status--ok" : ""}`}
         >
-          {verified ? "Verified" : "Pending DNS"}
+          {verified ? "Verified" : domain.unregistered ? "Not registered" : "Pending DNS"}
         </span>
       </div>
 
       <div className="domainrow__dns">
+        {domain.unregistered ? (
+          <p className="authform__error" role="alert" style={{ marginBottom: 8 }}>
+            {/* Template literal for the same JSX spacing reason as above. */}
+            {`We can't find ${getRegistrableDomain(domain.domain)} -- it doesn't appear to be registered. `}
+            If it&apos;s misspelled, click Remove and add it again. If you
+            haven&apos;t bought it yet, buy it from a domain registrar first.
+            A brand-new purchase can take a few hours to show up.
+          </p>
+        ) : null}
         <p className="authform__hint">
-          {verified ? (
+          {verified && wwwPending ? (
+            <>
+              {`${domain.domain} is connected, but ${www} isn't yet. `}
+              At your domain registrar, add the CNAME record below, then click
+              Check DNS. Keep the other records in place.
+            </>
+          ) : verified ? (
             <>
               Verified. These records need to stay in place at your domain
               registrar (wherever you manage DNS for {domain.domain}) for
@@ -120,9 +135,9 @@ function DomainRow({
           ) : (
             <>
               Not connected yet. Go to your domain registrar (wherever you
-              manage DNS for {domain.domain}) and add the record below
-              exactly as shown. If an {trafficRecord.type} record already
-              exists for {trafficRecord.name === "@" ? "the root domain" : trafficRecord.name},
+              manage DNS for {domain.domain}) and add{" "}
+              {trafficRecords.length > 1 ? "both records" : "the record"} below
+              exactly as shown. If a record already exists with the same name,
               replace it rather than adding a second one -- most registrars
               only use one.
             </>
@@ -137,11 +152,13 @@ function DomainRow({
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td>{trafficRecord.type}</td>
-                <td>{trafficRecord.name}</td>
-                <td>{trafficRecord.value}</td>
-              </tr>
+              {trafficRecords.map((r) => (
+                <tr key={r.name}>
+                  <td>{r.type}</td>
+                  <td>{r.name}</td>
+                  <td>{r.value}</td>
+                </tr>
+              ))}
               {ownershipRecords.map((r, i) => (
                 <tr key={i}>
                   <td>{r.type}</td>
@@ -154,14 +171,14 @@ function DomainRow({
       </div>
 
       <div className="domainrow__actions">
-        {!verified ? (
+        {!verified || wwwPending ? (
           <button
             type="button"
             className="authform__submit"
             style={{ marginTop: 0 }}
             onClick={() =>
               startTransition(async () => {
-                await checkDomainVerification(domain.id, domain.domain);
+                await checkDomainVerification(domain.id);
               })
             }
           >
@@ -172,7 +189,7 @@ function DomainRow({
           type="button"
           className="authform__switch"
           onClick={() =>
-            startTransition(() => removeCustomDomain(domain.id, domain.domain, pageId))
+            startTransition(() => removeCustomDomain(domain.id))
           }
         >
           Remove
