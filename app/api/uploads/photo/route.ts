@@ -1,6 +1,7 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { put } from "@vercel/blob";
 import { createClient } from "@/lib/supabase/serverClient";
+import { createServiceRoleClient } from "@/lib/supabase/server";
 import { revalidateTenantPages } from "@/lib/tenant/revalidate";
 import { getUserSafely } from "@/lib/supabase/getUserSafely";
 import { moderateImage } from "@/lib/moderation/sightengine";
@@ -95,7 +96,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { data: asset, error: assetError } = await supabase
+  // Ownership of pageId was verified above; the database only lets signed-in
+  // users read their rows, so the writes use the service-role client.
+  const admin = createServiceRoleClient();
+  const { data: asset, error: assetError } = await admin
     .from("assets")
     .insert({
       page_id: pageId,
@@ -121,7 +125,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Could not save photo." }, { status: 500 });
   }
 
-  await supabase
+  await admin
     .from("pages")
     .update({
       photo_asset_id: asset.id,
@@ -130,7 +134,8 @@ export async function POST(request: NextRequest) {
       scrim_reach_pct: analysis.scrimReachPct,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", pageId);
+    .eq("id", pageId)
+    .eq("owner_id", user.id);
 
   revalidateTenantPages();
   return NextResponse.json({ ok: true, url: blob.url });

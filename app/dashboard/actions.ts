@@ -19,8 +19,15 @@ import { isValidThemeId } from "@/lib/themes/registry";
 import { getUserSafely } from "@/lib/supabase/getUserSafely";
 import { computeReorder } from "@/lib/links/reorder";
 import { revalidateTenantPages } from "@/lib/tenant/revalidate";
+import { createServiceRoleClient } from "@/lib/supabase/server";
+import { ownsPage, ownedLinkPageId } from "@/lib/dashboard/ownership";
 
 export type FormState = { error: string | null };
+
+// The database lets signed-in users READ their own rows but not write them:
+// every write below goes through the service-role client, after an explicit
+// ownership check (ownsPage / ownedLinkPageId). `supabase` is only for reads.
+const NOT_FOUND = "Page not found.";
 
 async function requireUser() {
   const supabase = await createClient();
@@ -49,9 +56,9 @@ export async function createPage(
   const nameCheck = checkBlocklist(displayName);
   if (nameCheck.decision === "rejected") return { error: nameCheck.reason };
 
-  const { supabase, user } = await requireUser();
+  const { user } = await requireUser();
 
-  const { error } = await supabase.from("pages").insert({
+  const { error } = await createServiceRoleClient().from("pages").insert({
     owner_id: user.id,
     slug,
     display_name: displayName,
@@ -79,11 +86,14 @@ export async function changeSlug(
   const slugError = validateSlug(slug);
   if (slugError) return { error: slugError };
 
-  const { supabase } = await requireUser();
-  const { error } = await supabase
+  const { supabase, user } = await requireUser();
+  if (!(await ownsPage(supabase, user.id, pageId))) return { error: NOT_FOUND };
+
+  const { error } = await createServiceRoleClient()
     .from("pages")
     .update({ slug, updated_at: new Date().toISOString() })
-    .eq("id", pageId);
+    .eq("id", pageId)
+    .eq("owner_id", user.id);
 
   if (error) {
     if (error.code === "23505") {
@@ -111,7 +121,8 @@ export async function updatePageDetails(
   const taglineLengthError = validateTagline(tagline);
   if (taglineLengthError) return { error: taglineLengthError };
 
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  if (!(await ownsPage(supabase, user.id, pageId))) return { error: NOT_FOUND };
 
   const rateLimit = await checkModerationRateLimit(supabase, pageId);
   if (!rateLimit.allowed) return { error: rateLimit.reason };
@@ -130,14 +141,15 @@ export async function updatePageDetails(
     if (!taglineCheck.approved) return { error: taglineCheck.reason };
   }
 
-  const { error } = await supabase
+  const { error } = await createServiceRoleClient()
     .from("pages")
     .update({
       display_name: displayName,
       tagline: tagline || null,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", pageId);
+    .eq("id", pageId)
+    .eq("owner_id", user.id);
 
   if (error) return { error: error.message };
 
@@ -160,16 +172,18 @@ export async function updateAppearance(
     if (colorError) return { error: colorError };
   }
 
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  if (!(await ownsPage(supabase, user.id, pageId))) return { error: NOT_FOUND };
 
-  const { error } = await supabase
+  const { error } = await createServiceRoleClient()
     .from("pages")
     .update({
       theme,
       ...(accentColor ? { accent_color: accentColor } : {}),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", pageId);
+    .eq("id", pageId)
+    .eq("owner_id", user.id);
 
   if (error) return { error: error.message };
 
@@ -180,6 +194,18 @@ export async function updateAppearance(
 
 export async function togglePublish(pageId: string, publish: boolean) {
   const { supabase, user } = await requireUser();
+
+  // Only draft <-> published moves are the owner's to make. A suspended,
+  // rejected or in-review page stays as the platform set it.
+  const { data: current } = await supabase
+    .from("pages")
+    .select("status")
+    .eq("id", pageId)
+    .eq("owner_id", user.id)
+    .maybeSingle();
+  if (!current || (current.status !== "draft" && current.status !== "published")) {
+    return;
+  }
 
   if (publish) {
     const { data: subRows } = await supabase
@@ -198,13 +224,14 @@ export async function togglePublish(pageId: string, publish: boolean) {
     }
   }
 
-  await supabase
+  await createServiceRoleClient()
     .from("pages")
     .update({
       status: publish ? "published" : "draft",
       published_at: publish ? new Date().toISOString() : null,
     })
-    .eq("id", pageId);
+    .eq("id", pageId)
+    .eq("owner_id", user.id);
 
   revalidatePath("/dashboard");
   revalidateTenantPages();
@@ -255,7 +282,8 @@ export async function addLink(
   // OpenAI) instead of waiting for moderation to finish first. If
   // moderation rejects, the read is just discarded -- one wasted cheap
   // read beats a guaranteed extra round trip.
-  const [labelCheck, linksResult] = await Promise.all([
+  const [owned, labelCheck, linksResult] = await Promise.all([
+    ownsPage(supabase, user.id, pageId),
     moderateAndLogText(supabase, label, { pageId, subjectType: "link_label" }),
     supabase
       .from("links")
@@ -265,6 +293,8 @@ export async function addLink(
       .limit(1),
   ]);
 
+  // Checked before anything is written; the reads above are only discarded.
+  if (!owned) return { error: NOT_FOUND };
   if ((linksResult.count ?? 0) >= MAX_LINKS_PER_PAGE) {
     return { error: `You can have up to ${MAX_LINKS_PER_PAGE} links. Remove one before adding another.` };
   }
@@ -278,7 +308,7 @@ export async function addLink(
   // on unspecified tie-break behavior that can differ between queries.
   const nextSortOrder = (linksResult.data?.[0]?.sort_order ?? -1) + 1;
 
-  const { error } = await supabase.from("links").insert({
+  const { error } = await createServiceRoleClient().from("links").insert({
     page_id: pageId,
     label,
     url: parsedUrl.href,
@@ -294,8 +324,14 @@ export async function addLink(
 }
 
 export async function deleteLink(linkId: string) {
-  const { supabase } = await requireUser();
-  await supabase.from("links").delete().eq("id", linkId);
+  const { supabase, user } = await requireUser();
+  const pageId = await ownedLinkPageId(supabase, user.id, linkId);
+  if (!pageId) return;
+  await createServiceRoleClient()
+    .from("links")
+    .delete()
+    .eq("id", linkId)
+    .eq("page_id", pageId);
   revalidatePath("/dashboard");
   revalidateTenantPages();
 }
@@ -305,7 +341,8 @@ export async function moveLink(
   linkId: string,
   direction: "up" | "down"
 ) {
-  const { supabase } = await requireUser();
+  const { supabase, user } = await requireUser();
+  if (!(await ownsPage(supabase, user.id, pageId))) return;
   // id as a secondary sort key isn't just tidiness -- two links can share
   // a sort_order (see the addLink comment above), and Postgres doesn't
   // guarantee a stable tie-break on a plain ORDER BY sort_order. Without
@@ -328,9 +365,14 @@ export async function moveLink(
   const updates = computeReorder(links, linkId, direction);
   if (!updates) return;
 
+  const admin = createServiceRoleClient();
   await Promise.all(
     updates.map((u) =>
-      supabase.from("links").update({ sort_order: u.sort_order }).eq("id", u.id)
+      admin
+        .from("links")
+        .update({ sort_order: u.sort_order })
+        .eq("id", u.id)
+        .eq("page_id", pageId)
     )
   );
 
